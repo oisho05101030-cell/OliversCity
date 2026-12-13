@@ -30,6 +30,7 @@ public class OliverHumanCharacter : MonoBehaviour
     private float walkCycle;
     private float baseTorsoY = 0.95f;
     private bool needsRebuild;
+    private void OnEnable() { if (Application.isPlaying) EnsureRigBuilt(); else needsRebuild = true; }
     private void OnValidate() { if (!Application.isPlaying) needsRebuild = true; }
     private void Start() { controller = GetComponent<CharacterController>(); lastPosition = transform.position; EnsureRigBuilt(); }
     [ContextMenu("Rebuild Oliver Look")]
@@ -47,7 +48,14 @@ public class OliverHumanCharacter : MonoBehaviour
         MeshFilter rootFilter = GetComponent<MeshFilter>();
         if (rootFilter != null) { if (Application.isPlaying) Destroy(rootFilter); else DestroyImmediate(rootFilter); }
         Transform existing = transform.Find("OliverVisualRig");
-        if (existing != null) { rigRoot = existing; CachePivots(); return; }
+        if (existing != null)
+        {
+            bool hasMissingMesh = false;
+            MeshFilter[] filters = existing.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++) { if (filters[i].sharedMesh == null) { hasMissingMesh = true; break; } }
+            if (!hasMissingMesh && filters.Length > 0) { rigRoot = existing; CachePivots(); return; }
+            if (Application.isPlaying) Destroy(existing.gameObject); else DestroyImmediate(existing.gameObject);
+        }
         float footY = -1f;
         if (controller == null) controller = GetComponent<CharacterController>();
         if (controller != null) footY = controller.center.y - (controller.height * 0.5f);
