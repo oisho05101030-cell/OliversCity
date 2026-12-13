@@ -14,4 +14,10 @@ public class CityCameraFollow : MonoBehaviour
         transform.position = Vector3.Lerp(transform.position, desiredPosition, smoothSpeed * Time.deltaTime);
         transform.LookAt(target.position + Vector3.up * 1.2f);
     }
+
+    public void SetTarget(Transform newTarget, Vector3 newOffset)
+    {
+        target = newTarget;
+        offset = newOffset;
+    }
 }
