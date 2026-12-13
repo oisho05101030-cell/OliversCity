@@ -21,9 +21,9 @@ public class OliverController : MonoBehaviour
     private void Update()
     {
         if (controller == null || !controller.enabled) return;
-        if (transform.position.y < -8f) { verticalVelocity = 0f; controller.enabled = false; transform.position = new Vector3(-75f, 1.5f, 0f); controller.enabled = true; return; }
+        if (transform.position.y < -8f) { verticalVelocity = 0f; controller.enabled = false; transform.position = new Vector3(0f, 1.5f, -12f); controller.enabled = true; return; }
         bool overDeepWater = false;
-        if (Physics.Raycast(transform.position + Vector3.up * 2.5f, Vector3.down, out RaycastHit hit, 8f)) overDeepWater = hit.point.y < -0.22f;
+        if (Physics.Raycast(transform.position + Vector3.up * 2.5f, Vector3.down, out RaycastHit hit, 8f)) overDeepWater = hit.point.y < -0.20f;
         bool wantSwim = overDeepWater && transform.position.y <= 0.65f;
         if (wantSwim != isSwimming) { isSwimming = wantSwim; if (humanVisual != null) humanVisual.SetSwimmingState(isSwimming); CityAudioEngine.PlaySplash(); }
         if (controller.isGrounded && !isSwimming) { groundedGrace = 0.14f; if (verticalVelocity < 0f) verticalVelocity = -2f; }
