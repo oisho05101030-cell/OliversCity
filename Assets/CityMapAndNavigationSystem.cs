@@ -9,8 +9,8 @@ public class CityMapAndNavigationSystem : MonoBehaviour
     private int health = 100, armor = 100, cash = 50000, wanted = 0, wpnIdx = 0;
     private float gameMinutes = 14f * 60f + 30f, healCd;
     private readonly string[] wpns = new string[] { "FIST", "PISTOL", "CARBINE" };
-    private readonly string[] placeNames = new string[] { "Central Plaza", "Football Stadium", "Cricket Ground", "Basketball/Tennis", "Flower Garden", "Ferris Wheel", "West Hospital", "East Hospital", "Police & Jail", "Gas Station", "Super Shop", "Ammu-Zone", "Airport", "East Beach" };
-    private readonly Vector3[] placeCoords = new Vector3[] { new Vector3(0, 0, -15), new Vector3(-44, 0, -18), new Vector3(-44, 0, 26), new Vector3(44, 0, -18), new Vector3(0, 0, 26), new Vector3(44, 0, 26), new Vector3(-88, 0, -14), new Vector3(88, 0, 30), new Vector3(-88, 0, 30), new Vector3(-44, 0, -56), new Vector3(-88, 0, -56), new Vector3(44, 0, 74), new Vector3(0, 0, -112), new Vector3(190, 0, 0) };
+    private readonly string[] placeNames = new string[] { "Central Plaza", "Football Stadium", "Cricket Ground", "Basketball/Tennis", "Flower Garden", "Ferris Wheel Park", "West Hospital", "East Hospital", "Central Police", "North Police", "Gas Station", "Super Shop", "Grand Hotel", "Airport Terminal" };
+    private readonly Vector3[] placeCoords = new Vector3[] { new Vector3(0, 0, -58), new Vector3(-88, 0, -14), new Vector3(-88, 0, -146), new Vector3(132, 0, -58), new Vector3(-132, 0, -58), new Vector3(44, 0, 74), new Vector3(-88, 0, -102), new Vector3(88, 0, 30), new Vector3(-88, 0, 30), new Vector3(88, 0, -102), new Vector3(0, 0, -102), new Vector3(-44, 0, -58), new Vector3(0, 0, -14), new Vector3(-16, 0, -108) };
     private void Start() { BuildTextures(); Build3DBeacon(); }
     private Color SampleMapColor(float wx, float wz)
     {
@@ -21,11 +21,11 @@ public class CityMapAndNavigationSystem : MonoBehaviour
         if (Mathf.Abs(wx) < 184f && Mathf.Abs(wz) < 184f) c = grass;
         if (Mathf.Abs(wx) < 176f && Mathf.Abs(wz) < 176f) c = land;
         bool onRoad = Mathf.Abs(wx) < 162f && Mathf.Abs(wz) < 162f && (Mathf.Abs(Mathf.Repeat(wx + 154f, 44f)) < 3.4f || Mathf.Abs(Mathf.Repeat(wx + 154f, 44f) - 44f) < 3.4f || Mathf.Abs(Mathf.Repeat(wz + 154f, 44f)) < 3.4f || Mathf.Abs(Mathf.Repeat(wz + 154f, 44f) - 44f) < 3.4f);
-        bool inPark = (Mathf.Abs(wx + 44f) < 15f && (Mathf.Abs(wz) < 15f || Mathf.Abs(wz - 44f) < 15f)) || (Mathf.Abs(wx) < 15f && (Mathf.Abs(wz) < 15f || Mathf.Abs(wz - 44f) < 15f || Mathf.Abs(wz + 44f) < 15f || Mathf.Abs(wz - 88f) < 15f)) || (Mathf.Abs(wx - 44f) < 15f && (Mathf.Abs(wz) < 15f || Mathf.Abs(wz - 44f) < 15f));
+        bool inPark = (Mathf.Abs(wx + 88f) < 15f && (Mathf.Abs(wz) < 15f || Mathf.Abs(wz + 132f) < 15f)) || (Mathf.Abs(wx + 132f) < 15f && (Mathf.Abs(wz + 44f) < 15f || Mathf.Abs(wz - 88f) < 15f)) || (Mathf.Abs(wx - 132f) < 15f && Mathf.Abs(wz + 44f) < 15f) || (Mathf.Abs(wx - 44f) < 15f && (Mathf.Abs(wz - 88f) < 15f || Mathf.Abs(wz) < 15f)) || (Mathf.Abs(wx) < 15f && (Mathf.Abs(wz + 44f) < 15f || Mathf.Abs(wz - 132f) < 15f));
         if (inPark) c = grass;
         bool inBldg = !inPark && !onRoad && Mathf.Abs(wx) < 148f && wz > -105f && wz < 148f && (Mathf.Abs(Mathf.Repeat(wx + 132f, 44f)) < 11f || Mathf.Abs(Mathf.Repeat(wx + 132f, 44f) - 44f) < 11f) && (Mathf.Abs(Mathf.Repeat(wz + 132f, 44f)) < 11f || Mathf.Abs(Mathf.Repeat(wz + 132f, 44f) - 44f) < 11f);
         if (inBldg) c = bldg;
-        if (wz > -148f && wz < -116f && Mathf.Abs(wx) < 66f) c = road;
+        if (wz > -148f && wz < -116f && Mathf.Abs(wx) < 68f) c = road;
         if (onRoad) c = road;
         return c;
     }
@@ -60,7 +60,7 @@ public class CityMapAndNavigationSystem : MonoBehaviour
         GameObject o = GameObject.Find("Oliver"); if (o != null && o.activeInHierarchy) playerT = o.transform; else if (Camera.main != null) playerT = Camera.main.transform;
         if (playerT != null && healCd <= 0f)
         {
-            bool atHosp = (Vector2.Distance(new Vector2(playerT.position.x, playerT.position.z), new Vector2(-88f, -14f)) < 4f) || (Vector2.Distance(new Vector2(playerT.position.x, playerT.position.z), new Vector2(88f, 30f)) < 4f);
+            bool atHosp = (Vector2.Distance(new Vector2(playerT.position.x, playerT.position.z), new Vector2(-88f, -88f)) < 4f) || (Vector2.Distance(new Vector2(playerT.position.x, playerT.position.z), new Vector2(88f, 44f)) < 4f);
             if (atHosp && health < 100) { health = 100; armor = 100; healCd = 1.5f; CityAudioEngine.PlayPinMark(); }
         }
         if (healCd > 0f) healCd -= Time.deltaTime;
@@ -88,7 +88,7 @@ public class CityMapAndNavigationSystem : MonoBehaviour
         if (hasPin && playerT != null) { Vector3 flat = pinWorldPos - new Vector3(playerT.position.x, 0, playerT.position.z); float dist = flat.magnitude; float ang = Vector3.SignedAngle(new Vector3(playerT.forward.x, 0, playerT.forward.z), flat.normalized, Vector3.up); string arrow = Mathf.Abs(ang) < 25f ? "^ AHEAD" : (ang > 0 ? "> RIGHT" : "< LEFT"); GUI.Box(new Rect(Screen.width * 0.5f - 180, 14, 360, 36), "GPS: " + pinLabel.ToUpper() + "  (" + Mathf.RoundToInt(dist) + "m)  " + arrow, gpsSt); }
         if (!mapOpen) return;
         Rect panel = new Rect(Screen.width * 0.5f - 385, Screen.height * 0.5f - 270, 770, 540);
-        GUI.Box(panel, "OLIVER'S MEGA VICE CITY MAP  (CLICK ANYWHERE TO AUTO-MARK)", titleSt);
+        GUI.Box(panel, "OLIVER'S INTERLEAVED VICE CITY MAP  (CLICK ANYWHERE TO AUTO-MARK)", titleSt);
         Rect mr = new Rect(panel.x + 18, panel.y + 42, 470, 470); GUI.DrawTexture(mr, fullMapTex);
         for (int i = 0; i < placeNames.Length; i++) { Vector2 lp = WorldToRect(placeCoords[i], mr); GUI.Label(new Rect(lp.x - 28, lp.y - 9, 100, 20), "• " + placeNames[i], lblSt); }
         if (playerT != null) { Vector2 pp = WorldToRect(playerT.position, mr); GUI.color = Color.red; GUI.Box(new Rect(pp.x - 6, pp.y - 6, 12, 12), ""); GUI.color = Color.white; }
