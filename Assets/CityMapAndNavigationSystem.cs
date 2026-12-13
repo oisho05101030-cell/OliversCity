@@ -5,7 +5,7 @@ public class CityMapAndNavigationSystem : MonoBehaviour
     private bool mapOpen, hasPin; private Vector3 pinWorldPos; private string pinLabel = "";
     private GameObject beamObj, ringObj; private Transform playerT;
     private Texture2D fullMapTex, roundMiniTex;
-    private GUIStyle titleSt, btnSt, lblSt, gpsSt, clockSt, cashSt, hpSt, starSt, wpnSt;
+    private GUIStyle titleSt, btnSt, closeSt, lblSt, gpsSt, clockSt, cashSt, hpSt, starSt, wpnSt;
     private int health = 100, armor = 100, cash = 50000, wanted = 0, wpnIdx = 0;
     private float gameMinutes = 14f * 60f + 30f, healCd;
     private readonly string[] wpns = new string[] { "FIST", "PISTOL", "CARBINE" };
@@ -14,12 +14,14 @@ public class CityMapAndNavigationSystem : MonoBehaviour
     private void Start() { BuildTextures(); Build3DBeacon(); }
     private Color SampleMapColor(float wx, float wz)
     {
-        Color sea = new Color(0.42f, 0.68f, 0.92f), sand = new Color(0.96f, 0.92f, 0.70f), grass = new Color(0.14f, 0.68f, 0.24f), land = new Color(0.72f, 0.70f, 0.65f), road = new Color(0.10f, 0.10f, 0.12f), bldg = new Color(0.98f, 0.98f, 0.98f);
-        float wob = Mathf.Sin(wz * 0.04f) * 4f + Mathf.Cos(wx * 0.04f) * 4f;
-        Color c = sea;
-        if (Mathf.Abs(wx) < 212f + wob && Mathf.Abs(wz) < 212f + wob) c = sand;
-        if (Mathf.Abs(wx) < 184f && Mathf.Abs(wz) < 184f) c = grass;
-        if (Mathf.Abs(wx) < 176f && Mathf.Abs(wz) < 176f) c = land;
+        Color deepSea = new Color(0.18f, 0.46f, 0.78f), lagoon = new Color(0.32f, 0.76f, 0.92f), sand = new Color(0.96f, 0.90f, 0.66f), grass = new Color(0.16f, 0.68f, 0.28f), land = new Color(0.76f, 0.74f, 0.70f), road = new Color(0.12f, 0.13f, 0.16f), bldg = new Color(0.98f, 0.98f, 0.99f);
+        float dist = Mathf.Sqrt(wx * wx + wz * wz); float ang = Mathf.Atan2(wz, wx);
+        float coastR = 204f + Mathf.Sin(ang * 3f) * 14f + Mathf.Cos(ang * 5f + 0.8f) * 9f;
+        Color c = deepSea;
+        if (dist < coastR + 34f) c = lagoon;
+        if (dist < coastR) c = sand;
+        if (dist < coastR - 18f) c = grass;
+        if (dist < coastR - 26f && Mathf.Abs(wx) < 176f && Mathf.Abs(wz) < 176f) c = land;
         bool onRoad = Mathf.Abs(wx) < 162f && Mathf.Abs(wz) < 162f && (Mathf.Abs(Mathf.Repeat(wx + 154f, 44f)) < 3.4f || Mathf.Abs(Mathf.Repeat(wx + 154f, 44f) - 44f) < 3.4f || Mathf.Abs(Mathf.Repeat(wz + 154f, 44f)) < 3.4f || Mathf.Abs(Mathf.Repeat(wz + 154f, 44f) - 44f) < 3.4f);
         bool inPark = (Mathf.Abs(wx + 88f) < 15f && (Mathf.Abs(wz) < 15f || Mathf.Abs(wz + 132f) < 15f)) || (Mathf.Abs(wx + 132f) < 15f && (Mathf.Abs(wz + 44f) < 15f || Mathf.Abs(wz - 88f) < 15f)) || (Mathf.Abs(wx - 132f) < 15f && Mathf.Abs(wz + 44f) < 15f) || (Mathf.Abs(wx - 44f) < 15f && (Mathf.Abs(wz - 88f) < 15f || Mathf.Abs(wz) < 15f)) || (Mathf.Abs(wx) < 15f && (Mathf.Abs(wz + 44f) < 15f || Mathf.Abs(wz - 132f) < 15f));
         if (inPark) c = grass;
@@ -37,7 +39,7 @@ public class CityMapAndNavigationSystem : MonoBehaviour
         {
             float wx = Mathf.Lerp(-280f, 280f, (float)x / s), wz = Mathf.Lerp(-280f, 280f, (float)y / s);
             Color mc = SampleMapColor(wx, wz);
-            if (x < 4 || x > s - 5 || y < 4 || y > s - 5) mc = darkRing;
+            if (x < 5 || x > s - 6 || y < 5 || y > s - 6) mc = pinkRing;
             fullMapTex.SetPixel(x, y, mc);
             float dx = (x - 256f) / 256f, dy = (y - 256f) / 256f; float r = Mathf.Sqrt(dx * dx + dy * dy);
             if (r > 0.99f) roundMiniTex.SetPixel(x, y, new Color(0, 0, 0, 0));
@@ -54,6 +56,7 @@ public class CityMapAndNavigationSystem : MonoBehaviour
         if (Keyboard.current != null)
         {
             if (Keyboard.current.mKey.wasPressedThisFrame) mapOpen = !mapOpen;
+            if (mapOpen && Keyboard.current.escapeKey.wasPressedThisFrame) mapOpen = false;
             if (Keyboard.current.qKey.wasPressedThisFrame) wpnIdx = (wpnIdx + 1) % wpns.Length;
             if (Keyboard.current.digit1Key.wasPressedThisFrame) wpnIdx = 0; if (Keyboard.current.digit2Key.wasPressedThisFrame) wpnIdx = 1; if (Keyboard.current.digit3Key.wasPressedThisFrame) wpnIdx = 2;
         }
@@ -72,12 +75,12 @@ public class CityMapAndNavigationSystem : MonoBehaviour
     private Vector3 RectToWorld(Vector2 mp, Rect r) { float u = Mathf.Clamp01((mp.x - r.x) / r.width), v = Mathf.Clamp01(1f - (mp.y - r.y) / r.height); return new Vector3(Mathf.Lerp(-280f, 280f, u), 0f, Mathf.Lerp(-280f, 280f, v)); }
     private void OnGUI()
     {
-        if (titleSt == null) { titleSt = new GUIStyle(GUI.skin.box) { fontSize = 16, fontStyle = FontStyle.Bold }; titleSt.normal.textColor = Color.cyan; btnSt = new GUIStyle(GUI.skin.button) { fontSize = 13, fontStyle = FontStyle.Bold }; btnSt.normal.textColor = Color.white; lblSt = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold }; lblSt.normal.textColor = new Color(0.08f, 0.08f, 0.10f); gpsSt = new GUIStyle(GUI.skin.box) { fontSize = 16, fontStyle = FontStyle.Bold }; gpsSt.normal.textColor = new Color(1f, 0.85f, 0.2f); clockSt = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight }; clockSt.normal.textColor = new Color(0.45f, 0.88f, 1.0f); cashSt = new GUIStyle(GUI.skin.label) { fontSize = 23, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight }; cashSt.normal.textColor = new Color(0.18f, 0.92f, 0.42f); hpSt = new GUIStyle(GUI.skin.label) { fontSize = 21, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight }; hpSt.normal.textColor = new Color(1.0f, 0.42f, 0.82f); starSt = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight }; starSt.normal.textColor = new Color(0.32f, 0.72f, 0.98f); wpnSt = new GUIStyle(GUI.skin.box) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter }; wpnSt.normal.textColor = new Color(0.45f, 0.95f, 1.0f); }
+        if (titleSt == null) { titleSt = new GUIStyle(GUI.skin.box) { fontSize = 16, fontStyle = FontStyle.Bold }; titleSt.normal.textColor = Color.cyan; btnSt = new GUIStyle(GUI.skin.button) { fontSize = 13, fontStyle = FontStyle.Bold }; btnSt.normal.textColor = Color.white; closeSt = new GUIStyle(GUI.skin.button) { fontSize = 18, fontStyle = FontStyle.Bold }; closeSt.normal.textColor = new Color(1f, 0.35f, 0.45f); lblSt = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold }; lblSt.normal.textColor = new Color(0.08f, 0.08f, 0.10f); gpsSt = new GUIStyle(GUI.skin.box) { fontSize = 16, fontStyle = FontStyle.Bold }; gpsSt.normal.textColor = new Color(1f, 0.85f, 0.2f); clockSt = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight }; clockSt.normal.textColor = new Color(0.45f, 0.88f, 1.0f); cashSt = new GUIStyle(GUI.skin.label) { fontSize = 23, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight }; cashSt.normal.textColor = new Color(0.18f, 0.92f, 0.42f); hpSt = new GUIStyle(GUI.skin.label) { fontSize = 21, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight }; hpSt.normal.textColor = new Color(1.0f, 0.42f, 0.82f); starSt = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight }; starSt.normal.textColor = new Color(0.32f, 0.72f, 0.98f); wpnSt = new GUIStyle(GUI.skin.box) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter }; wpnSt.normal.textColor = new Color(0.45f, 0.95f, 1.0f); }
         Rect mini = new Rect(18, Screen.height - 196, 178, 178); GUI.DrawTexture(mini, roundMiniTex);
         GUI.Label(new Rect(mini.x + 81, mini.y + 2, 22, 20), "N", btnSt);
         if (playerT != null) { Vector2 pp = WorldToRect(playerT.position, mini); GUI.color = Color.red; GUI.Box(new Rect(pp.x - 5, pp.y - 5, 10, 10), ""); GUI.color = Color.white; }
         if (hasPin) { Vector2 mp = WorldToRect(pinWorldPos, mini); GUI.color = Color.magenta; GUI.Box(new Rect(mp.x - 6, mp.y - 6, 12, 12), ""); GUI.color = Color.white; }
-        if (GUI.Button(new Rect(18, Screen.height - 228, 86, 26), mapOpen ? "CLOSE [M]" : "MAP [M]", btnSt)) mapOpen = !mapOpen;
+        if (GUI.Button(new Rect(18, Screen.height - 228, 96, 26), mapOpen ? "CLOSE [ESC]" : "MAP [M]", btnSt)) mapOpen = !mapOpen;
         float rx = Screen.width - 285;
         int hr = Mathf.FloorToInt(gameMinutes / 60f), mn = Mathf.FloorToInt(gameMinutes % 60f);
         GUI.Label(new Rect(rx, 12, 185, 28), string.Format("{0:00}:{1:00}", hr, mn), clockSt);
@@ -87,15 +90,16 @@ public class CityMapAndNavigationSystem : MonoBehaviour
         if (GUI.Button(new Rect(Screen.width - 92, 14, 78, 78), wpns[wpnIdx] + "\n[Q]", wpnSt)) wpnIdx = (wpnIdx + 1) % wpns.Length;
         if (hasPin && playerT != null) { Vector3 flat = pinWorldPos - new Vector3(playerT.position.x, 0, playerT.position.z); float dist = flat.magnitude; float ang = Vector3.SignedAngle(new Vector3(playerT.forward.x, 0, playerT.forward.z), flat.normalized, Vector3.up); string arrow = Mathf.Abs(ang) < 25f ? "^ AHEAD" : (ang > 0 ? "> RIGHT" : "< LEFT"); GUI.Box(new Rect(Screen.width * 0.5f - 180, 14, 360, 36), "GPS: " + pinLabel.ToUpper() + "  (" + Mathf.RoundToInt(dist) + "m)  " + arrow, gpsSt); }
         if (!mapOpen) return;
-        Rect panel = new Rect(Screen.width * 0.5f - 385, Screen.height * 0.5f - 270, 770, 540);
-        GUI.Box(panel, "OLIVER'S INTERLEAVED VICE CITY MAP  (CLICK ANYWHERE TO AUTO-MARK)", titleSt);
-        Rect mr = new Rect(panel.x + 18, panel.y + 42, 470, 470); GUI.DrawTexture(mr, fullMapTex);
+        Rect panel = new Rect(Screen.width * 0.5f - 390, Screen.height * 0.5f - 275, 780, 550);
+        GUI.Box(panel, "OLIVER'S VICE PARADISE MAP  (CLICK TO MARK  |  ESC OR ✕ TO CLOSE)", titleSt);
+        if (GUI.Button(new Rect(panel.x + panel.width - 42, panel.y + 6, 36, 30), "✕", closeSt)) { mapOpen = false; return; }
+        Rect mr = new Rect(panel.x + 18, panel.y + 44, 470, 470); GUI.DrawTexture(mr, fullMapTex);
         for (int i = 0; i < placeNames.Length; i++) { Vector2 lp = WorldToRect(placeCoords[i], mr); GUI.Label(new Rect(lp.x - 28, lp.y - 9, 100, 20), "• " + placeNames[i], lblSt); }
         if (playerT != null) { Vector2 pp = WorldToRect(playerT.position, mr); GUI.color = Color.red; GUI.Box(new Rect(pp.x - 6, pp.y - 6, 12, 12), ""); GUI.color = Color.white; }
         if (hasPin) { Vector2 mp = WorldToRect(pinWorldPos, mr); GUI.color = Color.magenta; GUI.Box(new Rect(mp.x - 8, mp.y - 8, 16, 16), ""); GUI.color = Color.white; }
         if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && mr.Contains(Event.current.mousePosition)) { Vector3 wp = RectToWorld(Event.current.mousePosition, mr); SetPin(wp, "Marked Spot"); Event.current.Use(); }
-        for (int i = 0; i < placeNames.Length; i++) if (GUI.Button(new Rect(panel.x + 502, panel.y + 38 + i * 31, 250, 27), placeNames[i], btnSt)) SetPin(placeCoords[i], placeNames[i]);
-        if (hasPin && GUI.Button(new Rect(panel.x + 502, panel.y + 476, 250, 28), "FAST TRAVEL TO MARK", btnSt) && playerT != null) { CharacterController cc = playerT.GetComponent<CharacterController>(); if (cc != null) cc.enabled = false; playerT.position = pinWorldPos + Vector3.up * 1.5f; if (cc != null) cc.enabled = true; mapOpen = false; }
-        if (hasPin && GUI.Button(new Rect(panel.x + 502, panel.y + 507, 250, 26), "CLEAR MARKER", btnSt)) ClearPin();
+        for (int i = 0; i < placeNames.Length; i++) if (GUI.Button(new Rect(panel.x + 504, panel.y + 42 + i * 31, 258, 27), placeNames[i], btnSt)) SetPin(placeCoords[i], placeNames[i]);
+        if (hasPin && GUI.Button(new Rect(panel.x + 504, panel.y + 480, 258, 28), "FAST TRAVEL TO MARK", btnSt) && playerT != null) { CharacterController cc = playerT.GetComponent<CharacterController>(); if (cc != null) cc.enabled = false; playerT.position = pinWorldPos + Vector3.up * 1.5f; if (cc != null) cc.enabled = true; mapOpen = false; }
+        if (hasPin && GUI.Button(new Rect(panel.x + 504, panel.y + 511, 258, 26), "CLEAR MARKER", btnSt)) ClearPin();
     }
 }

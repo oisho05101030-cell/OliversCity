@@ -2,59 +2,28 @@
 using UnityEngine.InputSystem;
 public class CityCameraFollow : MonoBehaviour
 {
-    [Header("Vice City Camera")]
     [SerializeField] private Transform target;
     [SerializeField] private Vector3 offset = new Vector3(0f, 2.2f, -4.8f);
-    [SerializeField] private float mouseSensitivity = 0.20f;
-    [SerializeField] private float touchSensitivity = 0.28f;
-    [SerializeField] private float minPitch = -15f;
-    [SerializeField] private float maxPitch = 65f;
-    [SerializeField] private float positionSmoothTime = 0.08f;
-    private float yaw;
-    private float pitch = 16f;
-    private Vector3 currentVelocity;
-    private bool initialized;
-    private void Start() { if (target != null) { yaw = target.eulerAngles.y; initialized = true; } }
+    [SerializeField] private float smoothTime = 0.11f;
+    private Vector3 velRef, lastTargetPos; private float orbitYaw, orbitPitch = 10f; private Camera cam;
+    private void Start() { cam = GetComponent<Camera>(); if (target == null) { GameObject o = GameObject.Find("Oliver"); if (o != null) target = o.transform; } if (target != null) lastTargetPos = target.position; }
+    public void SetTarget(Transform newTarget, Vector3 newOffset) { target = newTarget; offset = newOffset; orbitYaw = 0f; if (target != null) lastTargetPos = target.position; }
     private void LateUpdate()
     {
-        if (target == null) return;
-        if (!initialized) { yaw = target.eulerAngles.y; initialized = true; }
-        HandleCursorLock();
-        ReadLookInput();
-        float distance = Mathf.Max(3.2f, Mathf.Abs(offset.z));
-        float pivotHeight = Mathf.Clamp(offset.y * 0.55f, 1.2f, 2.8f);
-        Quaternion camRot = Quaternion.Euler(pitch, yaw, 0f);
-        Vector3 pivotPos = target.position + Vector3.up * pivotHeight;
-        Vector3 desiredPos = pivotPos - (camRot * Vector3.forward * distance);
-        if (desiredPos.y < 0.6f) desiredPos.y = 0.6f;
-        transform.position = Vector3.SmoothDamp(transform.position, desiredPos, ref currentVelocity, positionSmoothTime);
-        transform.LookAt(pivotPos);
-    }
-    private void HandleCursorLock()
-    {
-        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed) return;
-        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
-    }
-    private void ReadLookInput()
-    {
-        if (Mouse.current != null)
+        if (target == null) { GameObject o = GameObject.Find("Oliver"); if (o != null) target = o.transform; return; }
+        if (Mouse.current != null && Mouse.current.rightButton.isPressed)
         {
-            Vector2 delta = Mouse.current.delta.ReadValue();
-            Vector2 mPos = Mouse.current.position.ReadValue();
-            bool insideGame = mPos.x >= 0f && mPos.x <= Screen.width && mPos.y >= 0f && mPos.y <= Screen.height;
-            if (Cursor.lockState == CursorLockMode.Locked || insideGame) { yaw += delta.x * mouseSensitivity; pitch -= delta.y * mouseSensitivity; }
+            Vector2 md = Mouse.current.delta.ReadValue();
+            orbitYaw += md.x * 0.25f; orbitPitch = Mathf.Clamp(orbitPitch - md.y * 0.18f, -5f, 45f);
         }
-        if (Touchscreen.current != null)
-        {
-            foreach (var touch in Touchscreen.current.touches)
-            {
-                if (!touch.press.isPressed) continue;
-                Vector2 pos = touch.position.ReadValue();
-                if (pos.x >= Screen.width * 0.45f) { Vector2 tDelta = touch.delta.ReadValue(); yaw += tDelta.x * touchSensitivity; pitch -= tDelta.y * touchSensitivity; break; }
-            }
-        }
-        pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
+        else { orbitYaw = Mathf.Lerp(orbitYaw, 0f, 3.2f * Time.deltaTime); orbitPitch = Mathf.Lerp(orbitPitch, 8f, 3.2f * Time.deltaTime); }
+        Quaternion rot = Quaternion.Euler(orbitPitch, target.eulerAngles.y + orbitYaw, 0f);
+        Vector3 desired = target.position + rot * offset;
+        if (desired.y < 1.15f) desired.y = 1.15f;
+        transform.position = Vector3.SmoothDamp(transform.position, desired, ref velRef, smoothTime);
+        Vector3 lookAt = target.position + Vector3.up * 1.25f;
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(lookAt - transform.position), 14f * Time.deltaTime);
+        if (cam != null) { float spd = (target.position - lastTargetPos).magnitude / Mathf.Max(Time.deltaTime, 0.0001f); cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Mathf.Lerp(60f, 74f, Mathf.InverseLerp(8f, 38f, spd)), 5f * Time.deltaTime); }
+        lastTargetPos = target.position;
     }
-    public void SetTarget(Transform newTarget, Vector3 newOffset) { target = newTarget; offset = newOffset; if (target != null) yaw = target.eulerAngles.y; }
 }
