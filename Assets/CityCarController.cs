@@ -24,7 +24,7 @@ public class CityCarController : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         rb.isKinematic = false;
-        rb.useGravity = true;
+        rb.useGravity = true; rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.linearDamping = 0.2f;
         rb.angularDamping = 2f;
         rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
