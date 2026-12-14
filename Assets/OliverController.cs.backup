@@ -1,0 +1,106 @@
+﻿using UnityEngine;
+using UnityEngine.InputSystem;
+[RequireComponent(typeof(CharacterController))]
+public class OliverController : MonoBehaviour
+{
+    [SerializeField] private float walkSpeed = 6.2f;
+    [SerializeField] private float sprintSpeed = 11.8f;
+    [SerializeField] private float swimSpeed = 4.8f;
+    [SerializeField] private float fastSwimSpeed = 7.6f;
+    [SerializeField] private float jumpHeight = 1.45f;
+    [SerializeField] private float gravity = -22f;
+    public static readonly Vector3 SafeSpawn = new Vector3(22f, 0.5f, 10f);
+    private CharacterController controller;
+    private OliverHumanCharacter humanVisual;
+    private Animator realAnimator;
+    private Transform camTransform;
+    private float verticalVelocity, groundedGrace, splashTimer, animSpeed;
+    private Vector2 touchStart;
+    private bool touchingMove, isSwimming;
+    private GUIStyle hintSt;
+    public bool IsSwimming => isSwimming;
+    private void Awake() { gameObject.isStatic = false; transform.SetParent(null, true); transform.localScale = Vector3.one; controller = GetComponent<CharacterController>(); humanVisual = GetComponent<OliverHumanCharacter>(); ConfigureController(); DisableConflicts(); DetectRealModel(); }
+    private void Start()
+    {
+        Time.timeScale = 1f; gameObject.isStatic = false; transform.SetParent(null, true); transform.localScale = Vector3.one;
+        ConfigureController(); DisableConflicts(); DetectRealModel();
+        float sy = 0.5f;
+        if (Physics.Raycast(new Vector3(SafeSpawn.x, 30f, SafeSpawn.z), Vector3.down, out RaycastHit gh, 45f, ~0, QueryTriggerInteraction.Ignore)) sy = gh.point.y + 0.12f;
+        SafeTeleport(new Vector3(SafeSpawn.x, sy, SafeSpawn.z)); RefreshCamera();
+    }
+    private void DetectRealModel()
+    {
+        realAnimator = GetComponentInChildren<Animator>(true);
+        if (realAnimator != null) { Transform rig = transform.Find("HumanRig"); if (rig != null) rig.gameObject.SetActive(false); if (humanVisual != null) humanVisual.enabled = false; }
+    }
+    private void ConfigureController() { if (controller == null) return; controller.center = new Vector3(0f, 0.90f, 0f); controller.height = 1.80f; controller.radius = 0.32f; controller.stepOffset = 0.45f; controller.slopeLimit = 50f; controller.skinWidth = 0.08f; controller.minMoveDistance = 0f; }
+    private void DisableConflicts()
+    {
+        foreach (var v in FindObjectsByType<VehicleEnterExit>(FindObjectsSortMode.None)) v.enabled = false;
+        foreach (var mb in GetComponents<MonoBehaviour>()) { if (mb == null || mb == this || mb is OliverHumanCharacter) continue; mb.enabled = false; }
+        var rb = GetComponent<Rigidbody>(); if (rb != null) { rb.isKinematic = true; Destroy(rb); }
+        foreach (var col in GetComponentsInChildren<Collider>(true)) { if (col != controller) { col.enabled = false; Destroy(col); } }
+    }
+    private void RefreshCamera() { Camera mc = Camera.main != null ? Camera.main : FindAnyObjectByType<Camera>(); if (mc != null) { camTransform = mc.transform; CityCameraFollow cf = mc.GetComponent<CityCameraFollow>(); if (cf != null) cf.SetTarget(transform, new Vector3(0f, 2.2f, -4.8f)); } }
+    public void SafeTeleport(Vector3 pos) { if (controller != null) controller.enabled = false; transform.position = pos; transform.rotation = Quaternion.identity; Physics.SyncTransforms(); if (controller != null) controller.enabled = true; verticalVelocity = 0f; }
+    private void Update()
+    {
+        if (Time.timeScale == 0f) Time.timeScale = 1f;
+        if (controller == null || !controller.enabled) return;
+        if (camTransform == null) { Camera mc = Camera.main != null ? Camera.main : FindAnyObjectByType<Camera>(); if (mc != null) camTransform = mc.transform; }
+        if (transform.position.y < -8f) { SafeTeleport(SafeSpawn); return; }
+        bool overDeepWater = false;
+        if (Physics.Raycast(transform.position + Vector3.up * 2.2f, Vector3.down, out RaycastHit hit, 8f, ~0, QueryTriggerInteraction.Ignore)) { if (hit.collider != controller) overDeepWater = hit.point.y < -0.20f; }
+        bool wantSwim = overDeepWater && transform.position.y <= 0.65f;
+        if (wantSwim != isSwimming) { isSwimming = wantSwim; if (humanVisual != null) humanVisual.SetSwimmingState(isSwimming); CityAudioEngine.PlaySplash(); }
+        if (controller.isGrounded && !isSwimming) { groundedGrace = 0.16f; if (verticalVelocity < 0f) verticalVelocity = -2f; }
+        else groundedGrace -= Time.deltaTime;
+        Vector2 moveInput = Vector2.zero; bool sprint = false; bool jump = false;
+        if (Keyboard.current != null)
+        {
+            if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) moveInput.y += 1f;
+            if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) moveInput.y -= 1f;
+            if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) moveInput.x -= 1f;
+            if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) moveInput.x += 1f;
+            if (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed) sprint = true;
+            if (Keyboard.current.spaceKey.wasPressedThisFrame) jump = true;
+        }
+        if (Touchscreen.current != null)
+        {
+            foreach (var t in Touchscreen.current.touches) { if (!t.press.isPressed) continue; Vector2 p = t.position.ReadValue(); if (p.x < Screen.width * 0.45f) { if (t.press.wasPressedThisFrame) { touchStart = p; touchingMove = true; } if (touchingMove) moveInput += Vector2.ClampMagnitude((p - touchStart) / 85f, 1f); break; } }
+            if (Touchscreen.current.touches.Count == 0) touchingMove = false;
+        }
+        moveInput = Vector2.ClampMagnitude(moveInput, 1f);
+        Vector3 fwd = Vector3.forward, right = Vector3.right;
+        if (camTransform != null) { fwd = camTransform.forward; fwd.y = 0f; if (fwd.sqrMagnitude > 0.001f) fwd.Normalize(); else fwd = Vector3.forward; right = camTransform.right; right.y = 0f; if (right.sqrMagnitude > 0.001f) right.Normalize(); else right = Vector3.right; }
+        Vector3 moveDir = fwd * moveInput.y + right * moveInput.x;
+        if (moveDir.sqrMagnitude > 0.001f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(moveDir, Vector3.up), 14f * Time.deltaTime);
+        float curSpd = 0f;
+        if (isSwimming)
+        {
+            float targetY = 0.04f + Mathf.Sin(Time.time * 2.6f) * 0.04f;
+            verticalVelocity = (targetY - transform.position.y) * 6f;
+            if (jump) { verticalVelocity = 7.5f; isSwimming = false; if (humanVisual != null) humanVisual.SetSwimmingState(false); CityAudioEngine.PlaySplash(); }
+            curSpd = moveInput.magnitude * (sprint ? fastSwimSpeed : swimSpeed);
+            controller.Move((moveDir * (sprint ? fastSwimSpeed : swimSpeed) + Vector3.up * verticalVelocity) * Time.deltaTime);
+            if (moveDir.sqrMagnitude > 0.05f) { splashTimer -= Time.deltaTime; if (splashTimer <= 0f) { splashTimer = sprint ? 0.38f : 0.55f; CityAudioEngine.PlaySplash(); } }
+        }
+        else
+        {
+            if (jump && groundedGrace > 0f) { verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity); groundedGrace = 0f; CityAudioEngine.PlayJump(); if (realAnimator != null) TrySetBool("Jump", true); }
+            else if (realAnimator != null && controller.isGrounded) TrySetBool("Jump", false);
+            verticalVelocity += gravity * Time.deltaTime;
+            float spd = sprint ? sprintSpeed : walkSpeed; curSpd = moveInput.magnitude * spd;
+            controller.Move((moveDir * spd + Vector3.up * verticalVelocity) * Time.deltaTime);
+        }
+        if (realAnimator != null) { animSpeed = Mathf.Lerp(animSpeed, curSpd, 10f * Time.deltaTime); TrySetFloat("Speed", animSpeed); TrySetFloat("MotionSpeed", 1f); TrySetBool("Grounded", controller.isGrounded); }
+    }
+    private void TrySetFloat(string n, float v) { foreach (var p in realAnimator.parameters) if (p.name == n && p.type == AnimatorControllerParameterType.Float) { realAnimator.SetFloat(n, v); return; } }
+    private void TrySetBool(string n, bool v) { foreach (var p in realAnimator.parameters) if (p.name == n && p.type == AnimatorControllerParameterType.Bool) { realAnimator.SetBool(n, v); return; } }
+    private void OnGUI()
+    {
+        if (CityMapAndNavigationSystem.IsMapOpen) return;
+        if (hintSt == null) { hintSt = new GUIStyle(GUI.skin.box) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter }; hintSt.normal.textColor = new Color(0.92f, 0.96f, 1f); }
+        GUI.Box(new Rect(Screen.width * 0.5f - 260, Screen.height - 32, 520, 22), "WASD: Move  |  Click/R-Drag: Look  |  Shift: Run  |  Space: Jump  |  F: Car  |  M: Map", hintSt);
+    }
+}

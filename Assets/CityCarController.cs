@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 [RequireComponent(typeof(Rigidbody))]
 public class CityCarController : MonoBehaviour
@@ -37,7 +37,7 @@ public class CityCarController : MonoBehaviour
     private void Update() { if (!isDriven) return; ReadDrivingInput(); }
     private void FixedUpdate()
     {
-        if (transform.position.y < -5f) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; transform.SetPositionAndRotation(spawnPosition, spawnRotation); return; }
+        if (transform.position.y < 0f) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; transform.SetPositionAndRotation(spawnPosition, spawnRotation); return; }
         Vector3 currentHorizVel = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
         if (!isDriven || isBraking) { Vector3 stoppedVel = Vector3.MoveTowards(currentHorizVel, Vector3.zero, brakeDeceleration * Time.fixedDeltaTime); rb.linearVelocity = new Vector3(stoppedVel.x, rb.linearVelocity.y, stoppedVel.z); return; }
         float targetSpeed = moveInput.y >= 0f ? moveInput.y * maxSpeed : moveInput.y * reverseSpeed;

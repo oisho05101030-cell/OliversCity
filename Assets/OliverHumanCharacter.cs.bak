@@ -1,0 +1,167 @@
+using UnityEngine;
+public class OliverHumanCharacter : MonoBehaviour
+{
+    private Transform rig, hips, torso, head, lSh, rSh, lElb, rElb, lHip, rHip, lKnee, rKnee;
+    private bool isSwimming, isRiding, isCrouching, isLying;
+    private Vector3 prevPos;
+    private float animT, smoothSpd;
+    public void SetSwimmingState(bool s) { isSwimming = s; }
+    public void SetRidingState(bool r) { isRiding = r; }
+    public void SetPostureState(bool crouch, bool lie) { isCrouching = crouch; isLying = lie; }
+    private void Awake() { ClearOldVisuals(); BuildCharacter(); prevPos = transform.position; }
+    private void ClearOldVisuals()
+    {
+        foreach (var mr in GetComponents<MeshRenderer>()) mr.enabled = false;
+        foreach (var col in GetComponents<Collider>()) { if (!(col is CharacterController)) { col.enabled = false; Destroy(col); } }
+        for (int i = transform.childCount - 1; i >= 0; i--)
+        {
+            Transform ch = transform.GetChild(i);
+            if (ch.GetComponentInChildren<Camera>() != null || ch.GetComponentInChildren<AudioListener>() != null) continue;
+            ch.gameObject.SetActive(false); Destroy(ch.gameObject);
+        }
+        GameObject stray = GameObject.Find("OliverVisualRig"); if (stray != null) { stray.SetActive(false); Destroy(stray); }
+    }
+    private Material Mat(Color c, float sm = 0.18f, float met = 0f) { Shader sh = Shader.Find("Universal Render Pipeline/Lit"); if (sh == null) sh = Shader.Find("Standard"); Material m = new Material(sh); m.color = c; if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c); if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", sm); if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", sm); if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", met); return m; }
+    private Transform Part(string n, PrimitiveType pt, Transform p, Vector3 lp, Vector3 ls, Material m, Vector3 le = default) { GameObject g = GameObject.CreatePrimitive(pt); g.name = n; foreach (var col in g.GetComponents<Collider>()) DestroyImmediate(col); g.transform.SetParent(p, false); g.transform.localPosition = lp; g.transform.localEulerAngles = le; g.transform.localScale = ls; g.GetComponent<MeshRenderer>().sharedMaterial = m; return g.transform; }
+    private Transform Joint(string n, Transform p, Vector3 lp) { GameObject g = new GameObject(n); g.transform.SetParent(p, false); g.transform.localPosition = lp; return g.transform; }
+    private void BuildCharacter()
+    {
+        rig = Joint("HumanRig", transform, Vector3.zero);
+        Material skin = Mat(new Color(0.85f, 0.66f, 0.52f), 0.22f);
+        Material hair = Mat(new Color(0.10f, 0.08f, 0.07f), 0.30f);
+        Material shades = Mat(new Color(0.06f, 0.08f, 0.12f), 0.92f, 0.45f);
+        Material jacket = Mat(new Color(0.07f, 0.44f, 0.56f), 0.16f);
+        Material jacketTrim = Mat(new Color(0.04f, 0.28f, 0.38f), 0.18f);
+        Material tee = Mat(new Color(0.95f, 0.96f, 0.98f), 0.12f);
+        Material jeans = Mat(new Color(0.15f, 0.19f, 0.27f), 0.12f);
+        Material belt = Mat(new Color(0.16f, 0.10f, 0.07f), 0.35f);
+        Material metal = Mat(new Color(0.84f, 0.86f, 0.90f), 0.85f, 0.85f);
+        Material shoeW = Mat(new Color(0.95f, 0.96f, 0.98f), 0.32f);
+        Material shoeA = Mat(new Color(0.96f, 0.32f, 0.44f), 0.35f);
+        Material sole = Mat(new Color(0.14f, 0.15f, 0.18f), 0.18f);
+        hips = Joint("Hips", rig, new Vector3(0f, 0.94f, 0f));
+        Part("Pelvis", PrimitiveType.Cube, hips, new Vector3(0f, -0.02f, 0f), new Vector3(0.32f, 0.16f, 0.20f), jeans);
+        Part("Belt", PrimitiveType.Cube, hips, new Vector3(0f, 0.06f, 0f), new Vector3(0.335f, 0.045f, 0.215f), belt);
+        Part("Buckle", PrimitiveType.Cube, hips, new Vector3(0f, 0.06f, 0.11f), new Vector3(0.06f, 0.048f, 0.02f), metal);
+        torso = Joint("Torso", hips, new Vector3(0f, 0.08f, 0f));
+        Part("InnerTee", PrimitiveType.Cube, torso, new Vector3(0f, 0.24f, 0.01f), new Vector3(0.33f, 0.46f, 0.19f), tee);
+        Part("JacketBack", PrimitiveType.Cube, torso, new Vector3(0f, 0.25f, -0.04f), new Vector3(0.37f, 0.48f, 0.14f), jacket);
+        Part("JacketL", PrimitiveType.Cube, torso, new Vector3(-0.12f, 0.24f, 0.05f), new Vector3(0.135f, 0.47f, 0.12f), jacket);
+        Part("JacketR", PrimitiveType.Cube, torso, new Vector3(0.12f, 0.24f, 0.05f), new Vector3(0.135f, 0.47f, 0.12f), jacket);
+        Part("LapelL", PrimitiveType.Cube, torso, new Vector3(-0.065f, 0.36f, 0.105f), new Vector3(0.045f, 0.20f, 0.025f), jacketTrim, new Vector3(0f, 0f, -12f));
+        Part("LapelR", PrimitiveType.Cube, torso, new Vector3(0.065f, 0.36f, 0.105f), new Vector3(0.045f, 0.20f, 0.025f), jacketTrim, new Vector3(0f, 0f, 12f));
+        Part("Collar", PrimitiveType.Cylinder, torso, new Vector3(0f, 0.48f, -0.01f), new Vector3(0.20f, 0.045f, 0.18f), jacketTrim);
+        Part("Neck", PrimitiveType.Cylinder, torso, new Vector3(0f, 0.53f, 0.005f), new Vector3(0.105f, 0.075f, 0.105f), skin);
+        head = Joint("Head", torso, new Vector3(0f, 0.58f, 0.01f));
+        Part("Cranium", PrimitiveType.Sphere, head, new Vector3(0f, 0.12f, 0f), new Vector3(0.21f, 0.245f, 0.225f), skin);
+        Part("Jaw", PrimitiveType.Cube, head, new Vector3(0f, 0.05f, 0.03f), new Vector3(0.135f, 0.095f, 0.13f), skin);
+        Part("Nose", PrimitiveType.Cube, head, new Vector3(0f, 0.10f, 0.115f), new Vector3(0.028f, 0.045f, 0.032f), skin);
+        Part("EarL", PrimitiveType.Sphere, head, new Vector3(-0.108f, 0.11f, -0.01f), new Vector3(0.03f, 0.055f, 0.035f), skin);
+        Part("EarR", PrimitiveType.Sphere, head, new Vector3(0.108f, 0.11f, -0.01f), new Vector3(0.03f, 0.055f, 0.035f), skin);
+        Part("HairTop", PrimitiveType.Sphere, head, new Vector3(0f, 0.195f, -0.01f), new Vector3(0.225f, 0.145f, 0.245f), hair);
+        Part("HairSweep", PrimitiveType.Cube, head, new Vector3(0.02f, 0.225f, 0.055f), new Vector3(0.175f, 0.065f, 0.135f), hair, new Vector3(-14f, 0f, -8f));
+        Part("HairBack", PrimitiveType.Cube, head, new Vector3(0f, 0.13f, -0.085f), new Vector3(0.195f, 0.145f, 0.085f), hair);
+        Part("ShadeL", PrimitiveType.Cube, head, new Vector3(-0.048f, 0.125f, 0.108f), new Vector3(0.065f, 0.038f, 0.022f), shades);
+        Part("ShadeR", PrimitiveType.Cube, head, new Vector3(0.048f, 0.125f, 0.108f), new Vector3(0.065f, 0.038f, 0.022f), shades);
+        Part("ShadeBridge", PrimitiveType.Cube, head, new Vector3(0f, 0.132f, 0.110f), new Vector3(0.038f, 0.012f, 0.015f), metal);
+        lSh = BuildArm("L", -0.225f, jacket, skin, metal, true); rSh = BuildArm("R", 0.225f, jacket, skin, metal, false);
+        lElb = lSh.Find("Elbow"); rElb = rSh.Find("Elbow");
+        lHip = BuildLeg("L", -0.095f, jeans, shoeW, shoeA, sole); rHip = BuildLeg("R", 0.095f, jeans, shoeW, shoeA, sole);
+        lKnee = lHip.Find("Knee"); rKnee = rHip.Find("Knee");
+    }
+    private Transform BuildArm(string s, float xOff, Material jkt, Material skin, Material metal, bool watch)
+    {
+        Transform sh = Joint("Shoulder_" + s, torso, new Vector3(xOff, 0.43f, 0f));
+        Part("Cap", PrimitiveType.Sphere, sh, Vector3.zero, new Vector3(0.115f, 0.115f, 0.115f), jkt);
+        Part("UpperArm", PrimitiveType.Capsule, sh, new Vector3(0f, -0.14f, 0f), new Vector3(0.095f, 0.15f, 0.095f), jkt);
+        Transform elb = Joint("Elbow", sh, new Vector3(0f, -0.28f, 0f));
+        Part("Forearm", PrimitiveType.Capsule, elb, new Vector3(0f, -0.125f, 0f), new Vector3(0.080f, 0.135f, 0.080f), skin);
+        if (watch) Part("Watch", PrimitiveType.Cylinder, elb, new Vector3(0f, -0.225f, 0f), new Vector3(0.088f, 0.014f, 0.088f), metal);
+        Part("Hand", PrimitiveType.Sphere, elb, new Vector3(0f, -0.275f, 0.01f), new Vector3(0.068f, 0.088f, 0.048f), skin);
+        return sh;
+    }
+    private Transform BuildLeg(string s, float xOff, Material jeans, Material shoeW, Material shoeA, Material sole)
+    {
+        Transform hp = Joint("Hip_" + s, hips, new Vector3(xOff, -0.05f, 0f));
+        Part("Thigh", PrimitiveType.Capsule, hp, new Vector3(0f, -0.21f, 0f), new Vector3(0.135f, 0.22f, 0.140f), jeans);
+        Transform kn = Joint("Knee", hp, new Vector3(0f, -0.43f, 0f));
+        Part("Shin", PrimitiveType.Capsule, kn, new Vector3(0f, -0.20f, 0f), new Vector3(0.108f, 0.21f, 0.112f), jeans);
+        Part("ShoeUpper", PrimitiveType.Cube, kn, new Vector3(0f, -0.41f, 0.045f), new Vector3(0.105f, 0.075f, 0.215f), shoeW);
+        Part("ShoeToe", PrimitiveType.Sphere, kn, new Vector3(0f, -0.415f, 0.135f), new Vector3(0.102f, 0.068f, 0.10f), shoeW);
+        Part("ShoeAccent", PrimitiveType.Cube, kn, new Vector3(0f, -0.405f, 0.03f), new Vector3(0.110f, 0.025f, 0.12f), shoeA);
+        Part("ShoeSole", PrimitiveType.Cube, kn, new Vector3(0f, -0.452f, 0.055f), new Vector3(0.112f, 0.024f, 0.255f), sole);
+        return hp;
+    }
+    private void LateUpdate()
+    {
+        if (rig == null) return;
+        float dt = Mathf.Max(Time.deltaTime, 0.0001f);
+        Vector3 dp = transform.position - prevPos; dp.y = 0f; prevPos = transform.position;
+        float spd = dp.magnitude / dt; smoothSpd = Mathf.Lerp(smoothSpd, spd, 12f * Time.deltaTime);
+        if (isRiding)
+        {
+            rig.localPosition = new Vector3(0f, -0.34f, 0f); rig.localRotation = Quaternion.identity;
+            torso.localRotation = Quaternion.Euler(22f, 0f, 0f); head.localRotation = Quaternion.Euler(-14f, 0f, 0f);
+            lSh.localRotation = Quaternion.Euler(-58f, 12f, -8f); rSh.localRotation = Quaternion.Euler(-58f, -12f, 8f);
+            lElb.localRotation = Quaternion.Euler(-22f, 0f, 0f); rElb.localRotation = Quaternion.Euler(-22f, 0f, 0f);
+            lHip.localRotation = Quaternion.Euler(-62f, -10f, -14f); rHip.localRotation = Quaternion.Euler(-62f, 10f, 14f);
+            lKnee.localRotation = Quaternion.Euler(78f, 0f, 0f); rKnee.localRotation = Quaternion.Euler(78f, 0f, 0f);
+            return;
+        }
+        if (isSwimming)
+        {
+            animT += Time.deltaTime * (3.2f + smoothSpd * 0.7f);
+            rig.localPosition = new Vector3(0f, -0.25f, 0f); rig.localRotation = Quaternion.Euler(74f, 0f, 0f);
+            torso.localRotation = Quaternion.Euler(0f, Mathf.Sin(animT) * 14f, 0f); head.localRotation = Quaternion.Euler(-52f, 0f, 0f);
+            lSh.localRotation = Quaternion.Euler(-135f + Mathf.Sin(animT) * 55f, 0f, -12f); rSh.localRotation = Quaternion.Euler(-135f - Mathf.Sin(animT) * 55f, 0f, 12f);
+            lElb.localRotation = Quaternion.Euler(-35f, 0f, 0f); rElb.localRotation = Quaternion.Euler(-35f, 0f, 0f);
+            lHip.localRotation = Quaternion.Euler(Mathf.Sin(animT * 2f) * 26f, 0f, 0f); rHip.localRotation = Quaternion.Euler(-Mathf.Sin(animT * 2f) * 26f, 0f, 0f);
+            lKnee.localRotation = Quaternion.Euler(18f, 0f, 0f); rKnee.localRotation = Quaternion.Euler(18f, 0f, 0f);
+            return;
+        }
+        if (isLying)
+        {
+            rig.localPosition = new Vector3(0f, -0.58f, 0f);
+            rig.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            torso.localRotation = Quaternion.identity;
+            head.localRotation = Quaternion.identity;
+            lSh.localRotation = Quaternion.Euler(0f, 0f, -75f);
+            rSh.localRotation = Quaternion.Euler(0f, 0f, 75f);
+            lHip.localRotation = Quaternion.Euler(0f, 0f, -8f);
+            rHip.localRotation = Quaternion.Euler(0f, 0f, 8f);
+            lKnee.localRotation = Quaternion.identity;
+            rKnee.localRotation = Quaternion.identity;
+            return;
+        }
+        if (isCrouching)
+        {
+            rig.localPosition = new Vector3(0f, -0.20f, 0f);
+            rig.localRotation = Quaternion.identity;
+            torso.localRotation = Quaternion.Euler(-18f, 0f, 0f);
+            head.localRotation = Quaternion.Euler(12f, 0f, 0f);
+            lHip.localRotation = Quaternion.Euler(-65f, 0f, 0f);
+            rHip.localRotation = Quaternion.Euler(-65f, 0f, 0f);
+            lKnee.localRotation = Quaternion.Euler(105f, 0f, 0f);
+            rKnee.localRotation = Quaternion.Euler(105f, 0f, 0f);
+            lSh.localRotation = Quaternion.Euler(-20f, 0f, -8f);
+            rSh.localRotation = Quaternion.Euler(-20f, 0f, 8f);
+            lElb.localRotation = Quaternion.identity;
+            rElb.localRotation = Quaternion.identity;
+            return;
+        }
+        rig.localRotation = Quaternion.identity;
+        float move01 = Mathf.Clamp01(smoothSpd / 8.5f);
+        animT += Time.deltaTime * Mathf.Lerp(2.2f, 11.5f, move01);
+        float sw = Mathf.Sin(animT); float bob = Mathf.Abs(Mathf.Cos(animT)) * 0.045f * move01;
+        rig.localPosition = new Vector3(0f, bob, 0f);
+        torso.localRotation = Quaternion.Euler(move01 * 9f + Mathf.Sin(Time.time * 2.2f) * 1.2f, sw * 5f * move01, 0f);
+        head.localRotation = Quaternion.Euler(-move01 * 5f, -sw * 4f * move01, 0f);
+        float legAmp = Mathf.Lerp(0f, 44f, move01); float armAmp = Mathf.Lerp(2f, 40f, move01);
+        lHip.localRotation = Quaternion.Euler(sw * legAmp, 0f, 0f); rHip.localRotation = Quaternion.Euler(-sw * legAmp, 0f, 0f);
+        lKnee.localRotation = Quaternion.Euler(Mathf.Max(0f, -sw) * 48f * move01 + 4f, 0f, 0f);
+        rKnee.localRotation = Quaternion.Euler(Mathf.Max(0f, sw) * 48f * move01 + 4f, 0f, 0f);
+        lSh.localRotation = Quaternion.Euler(-sw * armAmp, 0f, -5f); rSh.localRotation = Quaternion.Euler(sw * armAmp, 0f, 5f);
+        lElb.localRotation = Quaternion.Euler(-Mathf.Lerp(8f, 38f, move01) - Mathf.Max(0f, sw) * 18f * move01, 0f, 0f);
+        rElb.localRotation = Quaternion.Euler(-Mathf.Lerp(8f, 38f, move01) - Mathf.Max(0f, -sw) * 18f * move01, 0f, 0f);
+    }
+}

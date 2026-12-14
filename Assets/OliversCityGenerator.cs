@@ -50,7 +50,7 @@ public class OliversCityGenerator : MonoBehaviour
         BuildEnterableAirportSouth(root, rng);
         SpawnFlyingBirds(root, rng);
         SpawnAllCityNPCs(root, rng);
-        GameObject ol = GameObject.Find("Oliver"); if (ol != null && Application.isPlaying) { CharacterController cc = ol.GetComponent<CharacterController>(); if (cc != null) cc.enabled = false; ol.transform.position = new Vector3(0f, 1.5f, -58f); if (cc != null) cc.enabled = true; }
+        GameObject ol = GameObject.Find("Oliver"); if (ol != null && Application.isPlaying) { CharacterController cc = ol.GetComponent<CharacterController>(); if (cc != null) cc.enabled = false; ol.transform.position = new Vector3(22f, 0.05f, 10f); Physics.SyncTransforms(); if (cc != null) cc.enabled = true; }
     }
     private void ApplyAtmosphere() { QualitySettings.antiAliasing = 4; Shader sky = Shader.Find("Skybox/Procedural"); if (sky != null) { Material m = new Material(sky); if (m.HasProperty("_SunSize")) m.SetFloat("_SunSize", 0.045f); if (m.HasProperty("_AtmosphereThickness")) m.SetFloat("_AtmosphereThickness", 1.05f); if (m.HasProperty("_SkyTint")) m.SetColor("_SkyTint", new Color(0.24f, 0.58f, 0.96f)); if (m.HasProperty("_GroundColor")) m.SetColor("_GroundColor", new Color(0.95f, 0.72f, 0.54f)); if (m.HasProperty("_Exposure")) m.SetFloat("_Exposure", 1.18f); RenderSettings.skybox = m; } RenderSettings.ambientMode = AmbientMode.Trilight; RenderSettings.ambientSkyColor = new Color(0.62f, 0.80f, 0.98f); RenderSettings.ambientEquatorColor = new Color(0.88f, 0.84f, 0.78f); RenderSettings.ambientGroundColor = new Color(0.32f, 0.34f, 0.30f); RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = new Color(0.76f, 0.86f, 0.96f); RenderSettings.fogStartDistance = 230f; RenderSettings.fogEndDistance = 600f; Light sun = RenderSettings.sun; if (sun == null) { Light[] ls = FindObjectsByType<Light>(FindObjectsSortMode.None); for (int i = 0; i < ls.Length; i++) if (ls[i].type == LightType.Directional) { sun = ls[i]; break; } } if (sun != null) { sun.color = new Color(1.0f, 0.95f, 0.86f); sun.intensity = 1.5f; sun.transform.rotation = Quaternion.Euler(42f, -32f, 0f); sun.shadows = LightShadows.Soft; } }
     private void BuildRealisticOceanAndBeaches(Transform root, System.Random rng)
@@ -64,8 +64,8 @@ public class OliversCityGenerator : MonoBehaviour
         CreateBox("DeepOceanSurface", sea.transform, new Vector3(0f, -0.14f, 0f), new Vector3(740f, 0.12f, 740f), deepWater, false);
         CreateBox("OceanSeabed", sea.transform, new Vector3(0f, -2.2f, 0f), new Vector3(750f, 0.5f, 750f), sand, true);
         CreateCyl("ShallowLagoonRing", sea.transform, new Vector3(0f, -0.07f, 0f), 248f, 0.08f, lagoon, false);
-        CreateCyl("OrganicSandAtoll", sea.transform, new Vector3(0f, -0.22f, 0f), 216f, 0.44f, sand, true);
-        for (int c = 0; c < 16; c++) { float a = c * Mathf.PI * 2f / 16f; float r = 198f + Mathf.Sin(a * 3f) * 14f + Mathf.Cos(a * 5f) * 9f; CreateCyl("CoastCove_" + c, sea.transform, new Vector3(Mathf.Cos(a) * r, -0.20f, Mathf.Sin(a) * r), 34f, 0.44f, sand, true); }
+        CreateCyl("OrganicSandAtoll", sea.transform, new Vector3(0f, -0.22f, 0f), 216f, 0.48f, sand, true);
+        for (int c = 0; c < 16; c++) { float a = c * Mathf.PI * 2f / 16f; float r = 198f + Mathf.Sin(a * 3f) * 14f + Mathf.Cos(a * 5f) * 9f; CreateCyl("CoastCove_" + c, sea.transform, new Vector3(Mathf.Cos(a) * r, -0.24f, Mathf.Sin(a) * r), 34f, 0.48f, sand, true); }
         GameObject bN = new GameObject("InvisibleOceanBoundary_N"); bN.transform.SetParent(sea.transform, false); bN.transform.localPosition = new Vector3(0f, 15f, 355f); bN.AddComponent<BoxCollider>().size = new Vector3(740f, 40f, 4f);
         GameObject bS = new GameObject("InvisibleOceanBoundary_S"); bS.transform.SetParent(sea.transform, false); bS.transform.localPosition = new Vector3(0f, 15f, -355f); bS.AddComponent<BoxCollider>().size = new Vector3(740f, 40f, 4f);
         GameObject bE = new GameObject("InvisibleOceanBoundary_E"); bE.transform.SetParent(sea.transform, false); bE.transform.localPosition = new Vector3(355f, 15f, 0f); bE.AddComponent<BoxCollider>().size = new Vector3(4f, 40f, 740f);
@@ -251,15 +251,51 @@ public class OliversCityGenerator : MonoBehaviour
     private void SpawnPerson(Transform p, string n, Vector3 pos, Color shirt, Color pants)
     {
         GameObject g = new GameObject(n); g.transform.SetParent(p, false); g.transform.position = pos;
-        Material skin = GetMat("Skin", new Color(0.88f, 0.68f, 0.54f), 0.3f, false); Material hair = GetMat("Hair", new Color(0.12f, 0.10f, 0.09f), 0.2f, false);
+        int personSeed = 0; foreach (char ch in n) personSeed += ch;
+        int skinVariant = personSeed % 5;
+        Color[] skinTones = { new Color(0.72f,0.48f,0.34f), new Color(0.82f,0.59f,0.43f), new Color(0.62f,0.39f,0.28f), new Color(0.88f,0.68f,0.52f), new Color(0.76f,0.52f,0.38f) };
+        Color[] hairTones = { new Color(0.045f,0.035f,0.03f), new Color(0.10f,0.065f,0.04f), new Color(0.16f,0.12f,0.08f) };
+        Material skin = GetMat("Skin_" + skinVariant, skinTones[skinVariant], 0.3f, false);
+        Material hair = GetMat("Hair_" + (personSeed % 3), hairTones[personSeed % 3], 0.2f, false);
         Material sm = GetMat("Sh_" + ColorUtility.ToHtmlStringRGB(shirt), shirt, 0.3f, false); Material pm = GetMat("Pn_" + ColorUtility.ToHtmlStringRGB(pants), pants, 0.3f, false);
         CreateBox("Torso", g.transform, new Vector3(0f, 1.05f, 0f), new Vector3(0.44f, 0.56f, 0.23f), sm, false);
         CreateSphere("Head", g.transform, new Vector3(0f, 1.54f, 0f), new Vector3(0.15f, 0.17f, 0.15f), skin);
-        CreateSphere("Hair", g.transform, new Vector3(0f, 1.60f, -0.02f), new Vector3(0.155f, 0.13f, 0.155f), hair);
-        CreateBox("ArmL", g.transform, new Vector3(-0.29f, 1.02f, 0f), new Vector3(0.11f, 0.50f, 0.11f), skin, false);
-        CreateBox("ArmR", g.transform, new Vector3(0.29f, 1.02f, 0f), new Vector3(0.11f, 0.50f, 0.11f), skin, false);
+        int hairStyle = personSeed % 3;
+        if (hairStyle == 0)
+            CreateSphere("Hair", g.transform, new Vector3(0f, 1.60f, -0.02f), new Vector3(0.155f, 0.13f, 0.155f), hair);
+        else if (hairStyle == 1)
+        {
+            CreateSphere("Hair", g.transform, new Vector3(0f, 1.61f, -0.025f), new Vector3(0.16f, 0.105f, 0.16f), hair);
+            CreateSphere("SideHair", g.transform, new Vector3(-0.105f, 1.56f, 0f), new Vector3(0.065f, 0.10f, 0.14f), hair);
+        }
+        else
+        {
+            CreateSphere("Hair", g.transform, new Vector3(0f, 1.62f, -0.025f), new Vector3(0.16f, 0.13f, 0.16f), hair);
+            CreateSphere("CurlL", g.transform, new Vector3(-0.09f, 1.65f, 0f), new Vector3(0.075f, 0.07f, 0.08f), hair);
+            CreateSphere("CurlR", g.transform, new Vector3(0.09f, 1.65f, 0f), new Vector3(0.075f, 0.07f, 0.08f), hair);
+        }
+        GameObject armL = CreateBox("ArmL", g.transform, new Vector3(-0.29f, 1.02f, 0f), new Vector3(0.12f, 0.50f, 0.12f), sm, false);
+        GameObject armR = CreateBox("ArmR", g.transform, new Vector3(0.29f, 1.02f, 0f), new Vector3(0.12f, 0.50f, 0.12f), sm, false);
+        CreateSphere("HandL", armL.transform, new Vector3(0f, -0.29f, 0.015f), new Vector3(0.065f, 0.075f, 0.055f), skin);
+        CreateSphere("HandR", armR.transform, new Vector3(0f, -0.29f, 0.015f), new Vector3(0.065f, 0.075f, 0.055f), skin);
         CreateBox("LegL", g.transform, new Vector3(-0.11f, 0.42f, 0f), new Vector3(0.14f, 0.72f, 0.15f), pm, false);
         CreateBox("LegR", g.transform, new Vector3(0.11f, 0.42f, 0f), new Vector3(0.14f, 0.72f, 0.15f), pm, false);
+        Material eye = GetMat("NPC_Eye", new Color(0.96f, 0.94f, 0.88f), 0.25f, false);
+        Material pupil = GetMat("NPC_Pupil", new Color(0.08f, 0.06f, 0.05f), 0.2f, false);
+        Material shoe = GetMat("NPC_Shoe", new Color(0.10f, 0.11f, 0.14f), 0.35f, false);
+        Material detail = GetMat("NPC_Detail", new Color(0.18f, 0.12f, 0.09f), 0.2f, false);
+        CreateCyl("Neck", g.transform, new Vector3(0f, 1.36f, 0f), 0.055f, 0.13f, skin, false);
+        CreateSphere("EarL", g.transform, new Vector3(-0.15f, 1.54f, 0f), new Vector3(0.035f, 0.055f, 0.04f), skin);
+        CreateSphere("EarR", g.transform, new Vector3(0.15f, 1.54f, 0f), new Vector3(0.035f, 0.055f, 0.04f), skin);
+        CreateSphere("EyeL", g.transform, new Vector3(-0.055f, 1.56f, 0.132f), new Vector3(0.027f, 0.022f, 0.012f), eye);
+        CreateSphere("EyeR", g.transform, new Vector3(0.055f, 1.56f, 0.132f), new Vector3(0.027f, 0.022f, 0.012f), eye);
+        CreateSphere("PupilL", g.transform, new Vector3(-0.055f, 1.56f, 0.145f), new Vector3(0.012f, 0.016f, 0.008f), pupil);
+        CreateSphere("PupilR", g.transform, new Vector3(0.055f, 1.56f, 0.145f), new Vector3(0.012f, 0.016f, 0.008f), pupil);
+        CreateSphere("Nose", g.transform, new Vector3(0f, 1.51f, 0.145f), new Vector3(0.025f, 0.04f, 0.025f), skin);
+        CreateBox("Mouth", g.transform, new Vector3(0f, 1.465f, 0.137f), new Vector3(0.055f, 0.012f, 0.012f), detail, false);
+        CreateBox("ShoeL", g.transform, new Vector3(-0.11f, 0.055f, 0.045f), new Vector3(0.16f, 0.10f, 0.28f), shoe, false);
+        CreateBox("ShoeR", g.transform, new Vector3(0.11f, 0.055f, 0.045f), new Vector3(0.16f, 0.10f, 0.28f), shoe, false);
+        CreateBox("ShirtCollar", g.transform, new Vector3(0f, 1.32f, 0.115f), new Vector3(0.16f, 0.08f, 0.035f), sm, false);
     }
     private void BuildFurnishedGunShop(Transform parent, System.Random rng) { Material wall = GetTexMat("GunW", CreateGlassTex(new Color(0.18f, 0.19f, 0.23f), new Color(0.95f, 0.65f, 0.20f), 6, 3), Color.white, 0.35f, false, new Vector2(2f, 1f)); Material crim = GetMat("Crim", new Color(0.75f, 0.12f, 0.16f), 0.3f, false); Material gold = GetMat("Gold", new Color(1f, 0.82f, 0.15f), 0.9f, true); Material steel = GetMat("GunMet", new Color(0.14f, 0.15f, 0.18f), 0.85f, false); CreateBox("SFloor", parent, new Vector3(0f, 0.22f, 1.5f), new Vector3(15.5f, 0.08f, 11f), crim, true); CreateBox("SFrontL", parent, new Vector3(-4.8f, 2.1f, -3.8f), new Vector3(5.8f, 3.8f, 0.45f), wall, true); CreateBox("SFrontR", parent, new Vector3(4.8f, 2.1f, -3.8f), new Vector3(5.8f, 3.8f, 0.45f), wall, true); CreateBox("SUpper", parent, new Vector3(0f, 5.9f, 1.5f), new Vector3(15.5f, 3.8f, 11f), wall, true); CreateBox("SBack", parent, new Vector3(0f, 2.1f, 6.8f), new Vector3(15.5f, 3.8f, 0.45f), wall, true); CreateBox("SSideL", parent, new Vector3(-7.5f, 2.1f, 1.5f), new Vector3(0.45f, 3.8f, 11f), wall, true); CreateBox("SSideR", parent, new Vector3(7.5f, 2.1f, 1.5f), new Vector3(0.45f, 3.8f, 11f), wall, true); CreateBox("GlassCounter", parent, new Vector3(0f, 0.65f, 2.8f), new Vector3(7.2f, 0.9f, 1.3f), steel, true); CreateHDSign("GunTitle", parent, "OLIVER'S CITY AMMU-ZONE", new Vector3(0f, 6.45f, -4.15f), Vector3.zero, 11.8f, 1.1f, 62, new Color(1f, 0.85f, 0.15f), 0.05f, false); BuildSculptedCar(parent, "ParkedSportsCar", new Vector3(-4.2f, 0.21f, -12.5f), GetMat("SpRed", new Color(0.95f, 0.12f, 0.18f), 0.88f, false), GetMat("SpBlk", new Color(0.10f, 0.11f, 0.13f), 0.85f, false), gold, "INFERNO GT", true, false); BuildSculptedBike(parent, "ParkedSportBike", new Vector3(4.5f, 0.21f, -12.5f), GetMat("SpRed", new Color(0.95f, 0.12f, 0.18f), 0.88f, false), false); }
     private void BuildSchoolWithPlayground(Transform parent, System.Random rng) { Material sw = GetTexMat("SchT", CreateGlassTex(new Color(0.96f, 0.84f, 0.46f), new Color(0.26f, 0.56f, 0.78f), 8, 4), Color.white, 0.35f, false, new Vector2(2f, 1.5f)); CreateBox("SchoolMain", parent, new Vector3(0f, 4.2f, 6.5f), new Vector3(22f, 8.0f, 8.5f), sw, true); CreateBox("SchoolField", parent, new Vector3(0f, 0.22f, -5.5f), new Vector3(24f, 0.08f, 12f), GetTexMat("GrassT", CreateGrassTex(), Color.white, 0.15f, false, new Vector2(5f, 3f)), true); CreateHDSign("SchoolSign", parent, "OLIVER'S CITY SCHOOL", new Vector3(0f, 5.8f, 2.1f), Vector3.zero, 13.5f, 1.2f, 66, Color.white, 0.05f, false); BuildBangladeshFlag(parent, new Vector3(-11f, 0.20f, -12f)); }
